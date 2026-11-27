@@ -1,9 +1,12 @@
 {
-  "name": "rajxweb-secure",
+  "name": "rajxweb-vault",
   "version": "1.0.0",
   "private": true,
-  "description": "Raj X Web - Secure Backend",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev"
+  },
   "dependencies": {
-    "node-fetch": "^2.7.0"
+    "node-fetch": "^3.3.2"
   }
 }
