@@ -14,17 +14,19 @@ export default async function handler(req, res) {
     const { text } = req.body;
     if (!text) return res.status(400).json({ ok: false, error: 'Text required' });
 
+    // Send to channel
     await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: CHANNEL_ID, text: text, parse_mode: 'HTML' })
-    });
+    }).catch(() => {});
 
+    // Send to owner
     await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: OWNER_ID, text: text, parse_mode: 'HTML' })
-    });
+    }).catch(() => {});
 
     return res.status(200).json({ ok: true });
   } catch (err) {
