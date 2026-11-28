@@ -1,54 +1,34 @@
-// api/telegram.js
-// Server-side Telegram relay. Token NEVER leaves the server.
-
 export default async function handler(req, res) {
-  // CORS — lock to your own domain in production
-  res.setHeader('Access-Control-Allow-Origin', process.env.ALLOWED_ORIGIN || '*');
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
 
-  const BOT_TOKEN = process.env.BOT_TOKEN;
-  const CHANNEL_ID = process.env.CHANNEL_ID;
-  const OWNER_ID = process.env.OWNER_ID;
-
-  if (!BOT_TOKEN) return res.status(500).json({ ok: false, error: 'Server misconfigured' });
+  // Env variables Vercel me add kar lena
+  const BOT_TOKEN = process.env.BOT_TOKEN || "8871549223:AAERkLldWh7-rv3a7j-tlQ4wwtV9orOeWIo"; 
+  const CHANNEL_ID = process.env.CHANNEL_ID || "-1004473596634";
+  const OWNER_ID = process.env.OWNER_ID || "8964939517";
 
   try {
-    const { text, parse_mode = 'HTML', targets = ['channel', 'owner'] } = req.body || {};
-    if (!text || typeof text !== 'string') {
-      return res.status(400).json({ ok: false, error: 'Missing text' });
-    }
-    if (text.length > 4000) {
-      return res.status(400).json({ ok: false, error: 'Text too long' });
-    }
+    const { text } = req.body;
+    if (!text) return res.status(400).json({ ok: false, error: 'Text required' });
 
-    const chatIds = [];
-    if (targets.includes('channel') && CHANNEL_ID) chatIds.push(CHANNEL_ID);
-    if (targets.includes('owner') && OWNER_ID) chatIds.push(OWNER_ID);
+    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: CHANNEL_ID, text: text, parse_mode: 'HTML' })
+    });
 
-    const results = await Promise.all(
-      chatIds.map(async (chat_id) => {
-        try {
-          const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chat_id, text, parse_mode })
-          });
-          const data = await r.json();
-          return { chat_id, ok: data.ok, error: data.description || null };
-        } catch (e) {
-          return { chat_id, ok: false, error: e.message };
-        }
-      })
-    );
+    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: OWNER_ID, text: text, parse_mode: 'HTML' })
+    });
 
-    const allOk = results.every(r => r.ok);
-    return res.status(allOk ? 200 : 207).json({ ok: allOk, results });
+    return res.status(200).json({ ok: true });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: 'Internal error' });
+    return res.status(500).json({ ok: false, error: err.message });
   }
 }
