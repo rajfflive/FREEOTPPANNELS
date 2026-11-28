@@ -84,9 +84,7 @@ async function saveNewAccount() {
   
   let url = urlInput;
   if (!url.startsWith('http')) url = 'https://' + url;
-  
-  // Basic formatting
-  url = url.replace(/\/+$/, ''); // Remove trailing slash
+  url = url.replace(/\/+$/, ''); 
 
   let btn = document.querySelector('#addModal .btn:last-child');
   let ogText = btn.innerText;
@@ -94,7 +92,6 @@ async function saveNewAccount() {
   btn.disabled = true;
 
   try {
-    // Test connection before saving
     let testUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices&method=GET`;
     if (keyInput) testUrl += `&auth=${encodeURIComponent(keyInput)}`;
     
@@ -105,15 +102,18 @@ async function saveNewAccount() {
       throw new Error(data.error || "Permission Denied or Invalid URL");
     }
 
-    // If success, save it
-    savedDbs.push({ url, key: keyInput, name: 'Firebase DB' });
-    localStorage.setItem('rajxweb_saved_dbs', JSON.stringify(savedDbs));
+    // Save to local storage
+    let exists = savedDbs.find(d => d.url === url);
+    if (!exists) {
+      savedDbs.push({ url, key: keyInput, name: 'Firebase DB' });
+      localStorage.setItem('rajxweb_saved_dbs', JSON.stringify(savedDbs));
+      renderSavedAccounts();
+    }
     
     closeModal('addModal');
-    renderSavedAccounts();
     toast("✅ Connected successfully!");
     
-    // Now show the data
+    // Show data
     currentDb = { url, key: keyInput };
     let devicesData = data.data;
     
@@ -131,7 +131,6 @@ async function saveNewAccount() {
   } catch(e) {
     console.error(e);
     toast("❌ Failed: " + e.message);
-    // Show hint inside modal
     let hint = $('newUrlHint');
     hint.style.display = 'block';
     hint.innerText = "Error: " + e.message;
@@ -161,6 +160,7 @@ function connectAllSaved() {
   loadSavedAccount(0); 
 }
 
+// ===== PARSE & RENDER DEVICES =====
 function parseDevice(id, dev, db) {
   if (typeof dev !== 'object' || dev === null) return null;
   
@@ -187,7 +187,6 @@ function parseDevice(id, dev, db) {
   };
 }
 
-// ===== RENDER DEVICES =====
 function renderDevices() {
   let list = $('deviceList');
   if(!list) return;
@@ -273,13 +272,76 @@ function fastRefresh() {
   }
 }
 
+// ===== WELCOME / TELEGRAM JOIN LOGIC =====
+let joinTabOpened = false, joinTimer = null, joinCountdown = 0;
+
+function joinAndContinue() { 
+  window.open("https://t.me/+3p5F9JVFaAA1MzBl", "_blank"); 
+  joinTabOpened = true; 
+  startJoinCountdown(5); 
+}
+
+function startJoinCountdown(seconds) {
+  clearInterval(joinTimer); 
+  joinCountdown = seconds;
+  let btn = $('btnContinue'), statusEl = $('joinStatus');
+  
+  btn.classList.remove('enabled'); 
+  btn.style.pointerEvents = 'none';
+  btn.innerText = `Verify in ${joinCountdown}s...`;
+  statusEl.innerText = "Join the channel to continue..."; 
+  statusEl.style.color = 'var(--warn)';
+  
+  joinTimer = setInterval(() => {
+    joinCountdown--;
+    if(joinCountdown <= 0) {
+      clearInterval(joinTimer);
+      btn.innerText = "✅ Continue to Panel";
+      btn.classList.add('enabled'); 
+      btn.style.pointerEvents = 'auto';
+      statusEl.innerText = "✅ Verified! Click Continue."; 
+      statusEl.style.color = 'var(--green)';
+      localStorage.setItem('joined_channel', 'true'); 
+      localStorage.setItem('joined_time', Date.now());
+    } else { 
+      btn.innerText = `Verify in ${joinCountdown}s...`; 
+    }
+  }, 1000);
+}
+
+document.addEventListener('visibilitychange', () => { 
+  if (!document.hidden && joinTabOpened && joinCountdown > 0) {
+    joinCountdown = Math.min(joinCountdown, 2); 
+  }
+});
+
+function closeWelcome() { 
+  if($('btnContinue').classList.contains('enabled')) {
+    $('welcomeModal').classList.remove('show'); 
+  }
+}
+
 // ===== INIT =====
-window.onload = () => {
+window.addEventListener('DOMContentLoaded', () => {
   renderSavedAccounts();
+  
+  // Restore desktop mode
   if(localStorage.getItem('desktop_mode') === 'true') {
     document.body.classList.add('desktop-mode');
     if($('desktopModeText')) $('desktopModeText').innerText = "Mobile Mode";
   }
-};
+
+  // Welcome popup logic
+  const joinedTime = parseInt(localStorage.getItem('joined_time') || '0');
+  const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+  
+  if(localStorage.getItem('joined_channel') === 'true' && (Date.now() - joinedTime) < SEVEN_DAYS) {
+    $('welcomeModal').classList.remove('show');
+  } else { 
+    localStorage.removeItem('joined_channel'); 
+    localStorage.removeItem('joined_time'); 
+    if($('btnContinue')) $('btnContinue').style.pointerEvents = 'none'; 
+  }
+});
 
 function logoutDb() { location.reload(); }
