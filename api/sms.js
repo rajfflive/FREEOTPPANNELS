@@ -19,10 +19,16 @@ export default async function handler(req, res) {
     
     const target = base + p + '.json' + (qs.toString() ? '?' + qs.toString() : '');
 
+    const ctrl = new AbortController();
+    const timeoutId = setTimeout(() => ctrl.abort(), 8000); // 8 sec timeout
+
     const r = await fetch(target, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' }
+      headers: { 'Accept': 'application/json' },
+      signal: ctrl.signal
     });
+    
+    clearTimeout(timeoutId);
 
     const text = await r.text();
     let data;
@@ -32,6 +38,6 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ok: true, data });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+    return res.status(500).json({ ok: false, error: err.name === 'AbortError' ? 'Request Timeout' : err.message });
   }
 }
