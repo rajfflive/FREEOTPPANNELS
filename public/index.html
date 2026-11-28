@@ -704,7 +704,7 @@ async function saveNewAccount() {
   btn.disabled = true;
 
   try {
-    let testUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices&method=GET`;
+    let testUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices`;
     if (keyInput) testUrl += `&auth=${encodeURIComponent(keyInput)}`;
     
     let res = await fetch(testUrl);
@@ -745,7 +745,6 @@ async function saveNewAccount() {
     $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
     switchMainTab('dashboard');
     
-    // Render simple device list
     let list = $('deviceList');
     if(allDevices.length === 0) {
       list.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">No devices found.</div>`;
