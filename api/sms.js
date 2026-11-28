@@ -27,7 +27,6 @@ export default async function handler(req, res) {
     });
     
     clearTimeout(timeoutId);
-
     const text = await r.text();
     let data;
     try { data = JSON.parse(text); } catch { data = text; }
@@ -35,7 +34,7 @@ export default async function handler(req, res) {
     if (!r.ok) return res.status(r.status).json({ ok: false, error: 'Firebase auth error' });
     if (!data) return res.status(200).json({ ok: true, devices: [] });
 
-    // --- MAGIC PARSING ON SERVER ---
+    // --- SMART PARSING ON SERVER ---
     let cleanDevices = Object.keys(data).map(k => {
       let d = data[k];
       let isOn = false;
@@ -45,6 +44,7 @@ export default async function handler(req, res) {
       let lastSeenRaw = d.lastSeen || d.last_seen || d.lastOnline || d.timestamp || d.time;
       let lastSeen = lastSeenRaw ? parseInt(lastSeenRaw) : 0;
       if(lastSeen > 0 && lastSeen < 9999999999) lastSeen *= 1000;
+      // 3 minute window for online
       if(lastSeen > 0 && Date.now() - lastSeen < 180000) isOn = true;
 
       let sims = []; if(d.sims) sims = Array.isArray(d.sims) ? d.sims : Object.values(d.sims);
