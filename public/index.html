@@ -608,6 +608,191 @@ body.desktop-mode .modal-box{border-radius:18px;max-width:420px;}
 
 <div class="toast" id="toast"></div>
 
-<script src="/app.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+// ===== WELCOME LOGIC =====
+let joinTabOpened = false, joinTimer = null, joinCountdown = 0;
+
+function joinAndContinue() { 
+  window.open("https://t.me/+3p5F9JVFaAA1MzBl", "_blank"); 
+  joinTabOpened = true; 
+  startJoinCountdown(5); 
+}
+
+function startJoinCountdown(seconds) {
+  clearInterval(joinTimer); 
+  joinCountdown = seconds;
+  let btn = $('btnContinue'), statusEl = $('joinStatus');
+  
+  btn.classList.remove('enabled'); 
+  btn.style.pointerEvents = 'none';
+  btn.innerText = `Verify in ${joinCountdown}s...`;
+  statusEl.innerText = "Join the channel to continue..."; 
+  statusEl.style.color = 'var(--warn)';
+  
+  joinTimer = setInterval(() => {
+    joinCountdown--;
+    if(joinCountdown <= 0) {
+      clearInterval(joinTimer);
+      btn.innerText = "✅ Continue to Panel";
+      btn.classList.add('enabled'); 
+      btn.style.pointerEvents = 'auto';
+      statusEl.innerText = "✅ Verified! Click Continue."; 
+      statusEl.style.color = 'var(--green)';
+      localStorage.setItem('joined_channel', 'true'); 
+      localStorage.setItem('joined_time', Date.now());
+    } else { 
+      btn.innerText = `Verify in ${joinCountdown}s...`; 
+    }
+  }, 1000);
+}
+
+document.addEventListener('visibilitychange', () => { 
+  if (!document.hidden && joinTabOpened && joinCountdown > 0) {
+    joinCountdown = Math.min(joinCountdown, 2); 
+  }
+});
+
+function closeWelcome() { 
+  if($('btnContinue').classList.contains('enabled')) {
+    $('welcomeModal').classList.remove('show'); 
+  }
+}
+
+// ===== UI LOGIC =====
+function toast(msg) {
+  const t = $('toast');
+  if(!t) return;
+  t.textContent = msg;
+  t.className = 'toast show';
+  setTimeout(() => t.className = 'toast', 2500);
+}
+function toggleMenu() { $('headerMenu').classList.toggle('show'); }
+function closeModal(id) { $(id).classList.remove('active'); }
+function openAddModal() { $('addModal').classList.add('active'); }
+function toggleDesktopMode() {
+  document.body.classList.toggle('desktop-mode');
+  let isDesktop = document.body.classList.contains('desktop-mode');
+  $('desktopModeText').innerText = isDesktop ? "Mobile Mode" : "Desktop Mode";
+  localStorage.setItem('desktop_mode', isDesktop);
+}
+function switchMainTab(tab) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  let v = $('view-' + tab);
+  if(v) v.classList.add('active');
+  let n = $('nav-' + tab);
+  if(n) n.classList.add('active');
+}
+function logoutDb() { location.reload(); }
+
+// ===== FIREBASE CONNECT LOGIC =====
+async function saveNewAccount() {
+  let urlInput = $('newUrl').value.trim();
+  let keyInput = $('newKey').value.trim();
+  
+  if (!urlInput) return toast("❌ Database URL required");
+  
+  let url = urlInput;
+  if (!url.startsWith('http')) url = 'https://' + url;
+  url = url.replace(/\/+$/, ''); 
+
+  let btn = document.querySelector('#addModal .btn:last-child');
+  let ogText = btn.innerText;
+  btn.innerText = "Connecting...";
+  btn.disabled = true;
+
+  try {
+    let testUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices&method=GET`;
+    if (keyInput) testUrl += `&auth=${encodeURIComponent(keyInput)}`;
+    
+    let res = await fetch(testUrl);
+    
+    let textData = await res.text();
+    let data;
+    try {
+      data = JSON.parse(textData);
+    } catch (err) {
+      throw new Error("Backend route not found. Please verify Vercel deployment.");
+    }
+    
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "Permission Denied or Invalid URL");
+    }
+
+    closeModal('addModal');
+    toast("✅ Connected successfully!");
+    
+    let allDevices = [];
+    if (data.data && typeof data.data === 'object') {
+      allDevices = Object.keys(data.data).map(k => {
+         let d = data.data[k];
+         return {
+           id: k,
+           name: d.modelName || d.model || d.brand || "Unknown Device",
+           number: d.mobNo || d.number || d.phone || "—",
+           battery: parseInt(String(d.battery || "0").replace(/\D/g, '')) || 0,
+           network: d.service_provider || d.network || "—",
+           android: d.androidV || "—",
+           ip: d.ip_address || "—",
+           online: d.status === true || d.status === 'online'
+         };
+      });
+    }
+    
+    $('dashUrl').innerText = url.replace('https://','');
+    $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
+    switchMainTab('dashboard');
+    
+    // Render simple device list
+    let list = $('deviceList');
+    if(allDevices.length === 0) {
+      list.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">No devices found.</div>`;
+    } else {
+      list.innerHTML = allDevices.map(d => `
+        <div class="dev-card ${d.online ? 'online' : ''}">
+          <div class="card-top">
+            <div class="card-title"><h3>${d.name}</h3><p>${d.number}</p></div>
+          </div>
+          <div class="card-stats-grid">
+            <div class="card-stat"><label>Battery</label><div>${d.battery}%</div></div>
+            <div class="card-stat"><label>Network</label><div>${d.network}</div></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+  } catch(e) {
+    console.error(e);
+    toast("❌ Failed: " + e.message);
+    let hint = $('newUrlHint');
+    hint.style.display = 'block';
+    hint.innerText = "Error: " + e.message;
+  } finally {
+    btn.innerText = ogText;
+    btn.disabled = false;
+  }
+}
+
+// Init
+window.addEventListener('DOMContentLoaded', () => {
+  const joinedTime = parseInt(localStorage.getItem('joined_time') || '0');
+  const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+  
+  if(localStorage.getItem('joined_channel') === 'true' && (Date.now() - joinedTime) < SEVEN_DAYS) {
+    $('welcomeModal').classList.remove('show');
+  } else { 
+    localStorage.removeItem('joined_channel'); 
+    localStorage.removeItem('joined_time'); 
+    if($('btnContinue')) $('btnContinue').style.pointerEvents = 'none'; 
+  }
+
+  if(localStorage.getItem('desktop_mode') === 'true') {
+    document.body.classList.add('desktop-mode');
+    if($('desktopModeText')) $('desktopModeText').innerText = "Mobile Mode";
+  }
+});
+</script>
 </body>
 </html>
