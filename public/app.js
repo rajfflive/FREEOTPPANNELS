@@ -1,16 +1,11 @@
 // public/app.js
-// Core App Logic - Firebase Connect & Device Fetching
-
 const $ = id => document.getElementById(id);
 
 let currentDb = { url: "", key: "", name: "" };
 let allDevices = [];
-let isAllMode = false;
-let activeDevice = null;
 let currentFilter = 'all';
 let currentSort = 'newest';
 let fakeOfflineDevices = JSON.parse(localStorage.getItem('fake_offline_devices') || '[]');
-let smsLockedDevices = JSON.parse(localStorage.getItem('sms_locked_devices') || '[]');
 let savedDbs = JSON.parse(localStorage.getItem('rajxweb_saved_dbs') || '[]');
 let autoRefreshTimer = null;
 
@@ -39,16 +34,10 @@ function toggleDesktopMode() {
 function switchMainTab(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  $('view-' + tab).classList.add('active');
-  if($('nav-' + tab)) $('nav-' + tab).classList.add('active');
-}
-
-function switchDetailTab(tab, el) {
-  document.querySelectorAll('.d-tab').forEach(t => t.classList.remove('active'));
-  if(el) el.classList.add('active');
-  document.querySelectorAll('.det-content').forEach(c => c.classList.remove('active'));
-  const target = $('tab-content-' + tab);
-  if (target) target.classList.add('active');
+  let v = $('view-' + tab);
+  if(v) v.classList.add('active');
+  let n = $('nav-' + tab);
+  if(n) n.classList.add('active');
 }
 
 function closeView(id) {
@@ -94,23 +83,17 @@ function saveNewAccount() {
   if (!url) return toast("Database URL required");
   if (!url.startsWith('http')) url = 'https://' + url;
 
-  // Basic validation
-  if (!url.includes('firebaseio.com')) {
-    let hint = $('newUrlHint');
-    hint.style.display = 'block';
-    hint.innerText = "Warning: Not a standard Firebase URL";
-    setTimeout(() => { hint.style.display = 'none'; }, 3000);
-  }
+  let hint = $('newUrlHint');
+  if (hint) hint.style.display = 'none';
 
-  // Save to local storage
+  // Add to saved
   savedDbs.push({ url, key, name: 'Firebase DB' });
   localStorage.setItem('rajxweb_saved_dbs', JSON.stringify(savedDbs));
   
   closeModal('addModal');
-  toast("✅ Account saved!");
   renderSavedAccounts();
   
-  // Auto connect
+  // Connect instantly
   connectToDb(url, key);
 }
 
@@ -129,63 +112,52 @@ function loadSavedAccount(index) {
 
 function connectAllSaved() {
   if (savedDbs.length === 0) return toast("No saved accounts");
-  toast("🔗 Connecting to " + savedDbs.length + " accounts...");
-  // For now, connect to the first one, as merging multiple DBs requires complex logic
   loadSavedAccount(0); 
 }
 
-// ===== FIREBASE CONNECT =====
+// ===== FIREBASE CONNECT VIA API =====
 async function connectToDb(url, key) {
   currentDb = { url, key };
-  toast("🔄 Connecting to Firebase...");
+  toast("🔄 Connecting...");
   
-  $('dashUrl').innerText = url;
-  $('dashStatus').innerText = "Connecting...";
+  $('dashUrl').innerText = url.replace('https://','');
+  $('dashStatus').innerText = "Fetching devices...";
   
-  // Switch to dashboard view
   switchMainTab('dashboard');
+  
+  // Show loading
+  $('deviceList').innerHTML = `<div style="text-align:center;padding:40px;"><div class="spinner" style="margin:0 auto;"></div></div>`;
 
   try {
-    // Fetch devices from Firebase
-    let devicesData = await fbGet(url, key, 'devices');
+    // Call the vercel serverless function to bypass CORS
+    let apiUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices&method=GET`;
+    if (key) apiUrl += `&auth=${encodeURIComponent(key)}`;
+
+    let res = await fetch(apiUrl);
+    let data = await res.json();
+    
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "Failed to fetch");
+    }
+
+    let devicesData = data.data;
     
     if (devicesData && typeof devicesData === 'object') {
-      allDevices = Object.keys(devicesData).map(k => parseDevice(k, devicesData[k], currentDb));
-      toast("✅ Connected!");
-      $('dashStatus').innerText = "Connected";
+      allDevices = Object.keys(devicesData).map(k => parseDevice(k, devicesData[k], currentDb)).filter(Boolean);
+      $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
     } else {
       allDevices = [];
-      $('dashStatus').innerText = "Connected (No devices)";
-      toast("⚠️ No devices found in DB");
+      $('dashStatus').innerText = "Connected • 0 devices";
     }
     
     renderDevices();
-  } catch(e) {
-    toast("❌ Connection failed");
-    $('dashStatus').innerText = "Failed";
-  }
-}
-
-// ===== FETCH & PARSE =====
-async function fbGet(url, key, path) {
-  try {
-    const base = url.replace(/\/+$/, '');
-    const p = path ? '/' + path : '';
-    const qs = new URLSearchParams();
-    if (key) qs.set('auth', key);
+    toast("✅ Connected!");
     
-    const targetUrl = base + p + '.json' + (qs.toString() ? '?' + qs.toString() : '');
-    const res = await fetch(targetUrl);
-    
-    if (!res.ok) {
-      if (res.status === 401 || res.status === 403) throw new Error("Permission Denied");
-      if (res.status === 404) return null;
-      throw new Error("HTTP " + res.status);
-    }
-    return await res.json();
   } catch(e) {
-    console.error("FB Fetch Error:", e);
-    throw e;
+    console.error(e);
+    $('dashStatus').innerText = "Connection Failed";
+    $('deviceList').innerHTML = `<div style="text-align:center;padding:40px;color:var(--danger);font-size:13px;font-weight:700;">Connection failed. Check console.<br><br>${e.message}</div>`;
+    toast("❌ " + e.message);
   }
 }
 
@@ -220,7 +192,6 @@ function renderDevices() {
   let list = $('deviceList');
   if(!list) return;
   
-  // Filter logic
   let filtered = allDevices.filter(d => {
     if(currentFilter === 'online') return d.online && !d.isFake;
     if(currentFilter === 'offline') return !d.online || d.isFake;
@@ -228,9 +199,7 @@ function renderDevices() {
     return true; 
   });
 
-  // Sort logic
   filtered.sort((a,b) => {
-    if(currentSort === 'newest') return 0; // Add real timestamp sort later
     if(currentSort === 'battery') return b.battery - a.battery;
     if(currentSort === 'name') return a.name.localeCompare(b.name);
     return 0;
@@ -284,7 +253,6 @@ function updateStats(total, online, offline) {
   if($('statOffline')) $('statOffline').innerText = offline;
 }
 
-// Filter/Sort setters
 function setFilter(f, btn) {
   currentFilter = f;
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -304,21 +272,10 @@ function fastRefresh() {
 // ===== INIT =====
 window.onload = () => {
   renderSavedAccounts();
-  
-  // Handle auto-connect if URL is passed in hash/query (e.g. from share link)
-  // (We'll add share link support later)
-  
-  // Restore desktop mode
   if(localStorage.getItem('desktop_mode') === 'true') {
     document.body.classList.add('desktop-mode');
     if($('desktopModeText')) $('desktopModeText').innerText = "Mobile Mode";
   }
 };
 
-// Stub functions for buttons to prevent errors
 function logoutDb() { location.reload(); }
-function sendBroadcast() { toast("Not implemented yet"); }
-function deleteDeviceBank() { toast("Not implemented yet"); }
-function deleteDeviceSms() { toast("Not implemented yet"); }
-function tailRefreshActive() { toast("Not implemented yet"); }
-function scanDeadFirebases() { toast("Not implemented yet"); }
