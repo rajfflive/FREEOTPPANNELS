@@ -76,25 +76,69 @@ function renderSavedAccounts() {
   countBadge.innerText = `${savedDbs.length} accounts`;
 }
 
-function saveNewAccount() {
-  let url = $('newUrl').value.trim();
-  let key = $('newKey').value.trim();
+async function saveNewAccount() {
+  let urlInput = $('newUrl').value.trim();
+  let keyInput = $('newKey').value.trim();
   
-  if (!url) return toast("Database URL required");
+  if (!urlInput) return toast("❌ Database URL required");
+  
+  let url = urlInput;
   if (!url.startsWith('http')) url = 'https://' + url;
-
-  let hint = $('newUrlHint');
-  if (hint) hint.style.display = 'none';
-
-  // Add to saved
-  savedDbs.push({ url, key, name: 'Firebase DB' });
-  localStorage.setItem('rajxweb_saved_dbs', JSON.stringify(savedDbs));
   
-  closeModal('addModal');
-  renderSavedAccounts();
-  
-  // Connect instantly
-  connectToDb(url, key);
+  // Basic formatting
+  url = url.replace(/\/+$/, ''); // Remove trailing slash
+
+  let btn = document.querySelector('#addModal .btn:last-child');
+  let ogText = btn.innerText;
+  btn.innerText = "Connecting...";
+  btn.disabled = true;
+
+  try {
+    // Test connection before saving
+    let testUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices&method=GET`;
+    if (keyInput) testUrl += `&auth=${encodeURIComponent(keyInput)}`;
+    
+    let res = await fetch(testUrl);
+    let data = await res.json();
+    
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "Permission Denied or Invalid URL");
+    }
+
+    // If success, save it
+    savedDbs.push({ url, key: keyInput, name: 'Firebase DB' });
+    localStorage.setItem('rajxweb_saved_dbs', JSON.stringify(savedDbs));
+    
+    closeModal('addModal');
+    renderSavedAccounts();
+    toast("✅ Connected successfully!");
+    
+    // Now show the data
+    currentDb = { url, key: keyInput };
+    let devicesData = data.data;
+    
+    if (devicesData && typeof devicesData === 'object') {
+      allDevices = Object.keys(devicesData).map(k => parseDevice(k, devicesData[k], currentDb)).filter(Boolean);
+    } else {
+      allDevices = [];
+    }
+    
+    $('dashUrl').innerText = url.replace('https://','');
+    $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
+    switchMainTab('dashboard');
+    renderDevices();
+
+  } catch(e) {
+    console.error(e);
+    toast("❌ Failed: " + e.message);
+    // Show hint inside modal
+    let hint = $('newUrlHint');
+    hint.style.display = 'block';
+    hint.innerText = "Error: " + e.message;
+  } finally {
+    btn.innerText = ogText;
+    btn.disabled = false;
+  }
 }
 
 function deleteSavedAccount(index) {
@@ -107,58 +151,14 @@ function deleteSavedAccount(index) {
 function loadSavedAccount(index) {
   let db = savedDbs[index];
   if (!db) return;
-  connectToDb(db.url, db.key);
+  $('newUrl').value = db.url;
+  $('newKey').value = db.key || '';
+  saveNewAccount();
 }
 
 function connectAllSaved() {
   if (savedDbs.length === 0) return toast("No saved accounts");
   loadSavedAccount(0); 
-}
-
-// ===== FIREBASE CONNECT VIA API =====
-async function connectToDb(url, key) {
-  currentDb = { url, key };
-  toast("🔄 Connecting...");
-  
-  $('dashUrl').innerText = url.replace('https://','');
-  $('dashStatus').innerText = "Fetching devices...";
-  
-  switchMainTab('dashboard');
-  
-  // Show loading
-  $('deviceList').innerHTML = `<div style="text-align:center;padding:40px;"><div class="spinner" style="margin:0 auto;"></div></div>`;
-
-  try {
-    // Call the vercel serverless function to bypass CORS
-    let apiUrl = `/api/sms?url=${encodeURIComponent(url)}&path=devices&method=GET`;
-    if (key) apiUrl += `&auth=${encodeURIComponent(key)}`;
-
-    let res = await fetch(apiUrl);
-    let data = await res.json();
-    
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || "Failed to fetch");
-    }
-
-    let devicesData = data.data;
-    
-    if (devicesData && typeof devicesData === 'object') {
-      allDevices = Object.keys(devicesData).map(k => parseDevice(k, devicesData[k], currentDb)).filter(Boolean);
-      $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
-    } else {
-      allDevices = [];
-      $('dashStatus').innerText = "Connected • 0 devices";
-    }
-    
-    renderDevices();
-    toast("✅ Connected!");
-    
-  } catch(e) {
-    console.error(e);
-    $('dashStatus').innerText = "Connection Failed";
-    $('deviceList').innerHTML = `<div style="text-align:center;padding:40px;color:var(--danger);font-size:13px;font-weight:700;">Connection failed. Check console.<br><br>${e.message}</div>`;
-    toast("❌ " + e.message);
-  }
 }
 
 function parseDevice(id, dev, db) {
@@ -266,7 +266,11 @@ function setSort(s) {
 }
 
 function fastRefresh() {
-  if (currentDb.url) connectToDb(currentDb.url, currentDb.key);
+  if (currentDb.url) {
+     $('newUrl').value = currentDb.url;
+     $('newKey').value = currentDb.key || '';
+     saveNewAccount();
+  }
 }
 
 // ===== INIT =====
