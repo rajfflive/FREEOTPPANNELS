@@ -687,6 +687,30 @@ function switchMainTab(tab) {
 }
 function logoutDb() { location.reload(); }
 
+// ===== SMART PARSING LOGIC (Restored from Original Code) =====
+function parseDevice(k, dev, db) {
+  if(typeof dev !== 'object' || dev === null) return null;
+  let isOn = false;
+  if (typeof dev.status === 'boolean') isOn = dev.status;
+  else if (typeof dev.status === 'string') isOn = dev.status.toLowerCase() === 'online' || dev.status === 'true' || dev.status === '1';
+  let lastSeenRaw = dev.lastSeen || dev.last_seen || dev.lastOnline || dev.timestamp || dev.time;
+  let lastSeen = lastSeenRaw ? parseInt(lastSeenRaw) : 0;
+  if(lastSeen > 0 && lastSeen < 9999999999) lastSeen *= 1000;
+  if(lastSeen > 0 && Date.now() - lastSeen < 180000) isOn = true;
+  let sims = []; if(dev.sims) sims = Array.isArray(dev.sims) ? dev.sims : Object.values(dev.sims);
+  let name = dev.modelName || dev.model || dev.deviceName || dev.brand || dev.mobilesdk || dev.model_name || k;
+  let phone = "—";
+  const phoneCandidates = [dev.mobNo, dev.number, dev.phone, dev.mobile, dev.phoneNumber, dev.phonenumber];
+  for (const c of phoneCandidates) { if (c && c !== "—" && String(c).trim()) { phone = String(c); break; } }
+  if (phone === "—" && sims.length > 0) { for (let s of sims) { if (s && (s.phoneNumber || s.number || s.mobile)) { phone = s.phoneNumber || s.number || s.mobile; break; } } }
+  let android = dev.androidV || dev.androidVersion || dev.android || dev.osVersion || "—";
+  let network = dev.service_provider || dev.network || dev.carrier || dev.operator || "—";
+  let batteryStr = String(dev.battery || dev.batteryLevel || "0%");
+  let ip = dev.ip_address || dev.ip || dev.ipAddress || "—";
+  
+  return { id: k, name, dbUrl: db.url, dbKey: db.key, online: isOn, realOnline: isOn, isFake: false, android, battery: parseInt(batteryStr.replace(/\D/g, '')) || 0, batteryStr, number: phone, network, ip, lastSeen };
+}
+
 // ===== FIREBASE CONNECT LOGIC =====
 async function saveNewAccount() {
   let urlInput = $('newUrl').value.trim();
@@ -726,25 +750,19 @@ async function saveNewAccount() {
     
     let allDevices = [];
     if (data.data && typeof data.data === 'object') {
-      allDevices = Object.keys(data.data).map(k => {
-         let d = data.data[k];
-         return {
-           id: k,
-           name: d.modelName || d.model || d.brand || "Unknown Device",
-           number: d.mobNo || d.number || d.phone || "—",
-           battery: parseInt(String(d.battery || "0").replace(/\D/g, '')) || 0,
-           network: d.service_provider || d.network || "—",
-           android: d.androidV || "—",
-           ip: d.ip_address || "—",
-           online: d.status === true || d.status === 'online'
-         };
-      });
+      allDevices = Object.keys(data.data).map(k => parseDevice(k, data.data[k], {url, key:keyInput})).filter(Boolean);
     }
     
     $('dashUrl').innerText = url.replace('https://','');
     $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
     switchMainTab('dashboard');
     
+    // Update Stats
+    $('statTotal').innerText = allDevices.length;
+    $('statOnline').innerText = allDevices.filter(d => d.online).length;
+    $('statOffline').innerText = allDevices.filter(d => !d.online).length;
+
+    // Render Device List
     let list = $('deviceList');
     if(allDevices.length === 0) {
       list.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">No devices found.</div>`;
@@ -752,11 +770,24 @@ async function saveNewAccount() {
       list.innerHTML = allDevices.map(d => `
         <div class="dev-card ${d.online ? 'online' : ''}">
           <div class="card-top">
-            <div class="card-title"><h3>${d.name}</h3><p>${d.number}</p></div>
+            <div class="wifi-box ${d.online ? 'online' : 'offline'}">
+              <svg viewBox="0 0 24 24"><path d="M12 21L15.6 16.2C14.6 15.4 13.4 15 12 15S9.4 15.4 8.4 16.2L12 21M12 3C7.9 3 4.1 4.4 1.1 6.8L12 21L22.9 6.8C19.9 4.4 16.1 3 12 3Z"/></svg>
+            </div>
+            <div class="card-title">
+              <h3>${d.name}</h3>
+              <p>${d.id.slice(0,15)}</p>
+            </div>
           </div>
           <div class="card-stats-grid">
-            <div class="card-stat"><label>Battery</label><div>${d.battery}%</div></div>
-            <div class="card-stat"><label>Network</label><div>${d.network}</div></div>
+            <div class="card-stat"><label>AND</label><div>${d.android}</div></div>
+            <div class="card-stat"><label>BAT</label><div><span class="bat-icon ${d.battery > 50 ? 'good' : d.battery > 20 ? 'warn' : 'bad'}"></span> ${d.batteryStr}</div></div>
+            <div class="card-stat"><label>NUM</label><div>${d.number}</div></div>
+            <div class="card-stat"><label>NET</label><div>${d.network}</div></div>
+          </div>
+          <div class="card-footer-bottom">
+            <div class="status-badge ${d.online ? 'online' : 'offline'}">
+              <div class="dot"></div> ${d.online ? 'Online' : 'Offline'}
+            </div>
           </div>
         </div>
       `).join('');
