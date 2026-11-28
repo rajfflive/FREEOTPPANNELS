@@ -823,7 +823,7 @@ async function saveNewAccount() {
     closeModal('addModal');
     toast("✅ Connected successfully!");
     
-    allDevices = data.devices || [];
+    allDevices = Object.values(data.data || {});
     
     $('dashUrl').innerText = url.replace('https://','');
     $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
