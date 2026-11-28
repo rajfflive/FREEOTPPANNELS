@@ -608,57 +608,6 @@ body.desktop-mode .modal-box{border-radius:18px;max-width:420px;}
 
 <div class="toast" id="toast"></div>
 
-<script>
-// Tere original JS ka poora logic yahan aayega.
-// Abhi ke liye Dotbhai ne sirf popup ka logic daala hai taaki error na aaye.
-// Jab tu poora app.js copy karega, tab is <script> block ko hata dena.
-
-const $ = id => document.getElementById(id);
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.className = 'toast show'; setTimeout(() => t.className = 'toast', 2500); }
-function toggleMenu() { $('headerMenu').classList.toggle('show'); }
-function toggleDesktopMode() {
-  document.body.classList.toggle('desktop-mode');
-  let isDesktop = document.body.classList.contains('desktop-mode');
-  $('desktopModeText').innerText = isDesktop ? "Mobile Mode" : "Desktop Mode";
-  localStorage.setItem('desktop_mode', isDesktop);
-}
-function switchMainTab(tab) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  $('view-' + tab).classList.add('active');
-  if($('nav-' + tab)) $('nav-' + tab).classList.add('active');
-}
-function closeModal(id) { $(id).classList.remove('active'); }
-function openAddModal() { $('addModal').classList.add('active'); }
-function openBomber() { $('bomberModal').classList.add('active'); }
-function openShareModal() { $('shareModal').classList.add('active'); }
-
-// Welcome / Telegram Join Logic
-let joinTabOpened = false, joinTimer = null, joinCountdown = 0;
-function joinAndContinue() { window.open("https://t.me/+3p5F9JVFaAA1MzBl", "_blank"); joinTabOpened = true; startJoinCountdown(5); }
-function startJoinCountdown(seconds) {
-  clearInterval(joinTimer); joinCountdown = seconds;
-  let btn = $('btnContinue'), statusEl = $('joinStatus');
-  btn.classList.remove('enabled'); btn.style.pointerEvents = 'none';
-  btn.innerText = `Verify in ${joinCountdown}s...`;
-  statusEl.innerText = "Join the channel to continue..."; statusEl.style.color = 'var(--warn)';
-  joinTimer = setInterval(() => {
-    joinCountdown--;
-    if(joinCountdown <= 0) {
-      clearInterval(joinTimer);
-      btn.innerText = "✅ Continue to Panel";
-      btn.classList.add('enabled'); btn.style.pointerEvents = 'auto';
-      statusEl.innerText = "✅ Verified! Click Continue."; statusEl.style.color = 'var(--green)';
-      localStorage.setItem('joined_channel', 'true'); localStorage.setItem('joined_time', Date.now());
-    } else { btn.innerText = `Verify in ${joinCountdown}s...`; }
-  }, 1000);
-}
-document.addEventListener('visibilitychange', () => { if (!document.hidden && joinTabOpened && joinCountdown > 0) joinCountdown = Math.min(joinCountdown, 2); });
-function closeWelcome() { if($('btnContinue').classList.contains('enabled')) $('welcomeModal').classList.remove('show'); }
-const joinedTime = parseInt(localStorage.getItem('joined_time') || '0');
-const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
-if(localStorage.getItem('joined_channel') === 'true' && (Date.now() - joinedTime) < SEVEN_DAYS) $('welcomeModal').classList.remove('show');
-else { localStorage.removeItem('joined_channel'); localStorage.removeItem('joined_time'); $('btnContinue').style.pointerEvents = 'none'; }
-</script>
+<script src="/app.js"></script>
 </body>
 </html>
