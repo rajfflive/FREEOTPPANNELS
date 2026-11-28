@@ -1,39 +1,40 @@
 export default async function handler(req, res) {
+  // CORS Headers
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
 
   try {
-    const { url, path, method = 'GET', auth } = req.query;
+    // Vercel request parser sometimes sends undefined on root path
+    const reqUrl = new URL(req.url, `http://${req.headers.host}`);
+    const urlParam = reqUrl.searchParams.get('url');
+    const pathParam = reqUrl.searchParams.get('path');
+    const authParam = reqUrl.searchParams.get('auth');
 
-    if (!url || !/^https?:\/\//.test(url)) {
-      return res.status(400).json({ ok: false, error: 'Invalid Firebase URL' });
+    if (!urlParam) {
+      return res.status(400).json({ ok: false, error: 'Missing URL parameter' });
     }
 
-    const base = url.replace(/\/+$/, '');
-    const p = path ? '/' + path : '';
+    const base = urlParam.replace(/\/+$/, '');
+    const p = pathParam ? '/' + pathParam : '';
     const qs = new URLSearchParams();
-    if (auth) qs.set('auth', auth);
+    if (authParam) qs.set('auth', authParam);
     
-    // Add .json for Firebase REST API
+    // Firebase REST endpoint
     const target = base + p + '.json' + (qs.toString() ? '?' + qs.toString() : '');
 
     const r = await fetch(target, {
-      method: method.toUpperCase(),
+      method: 'GET',
       headers: { 'Accept': 'application/json' }
     });
 
     const text = await r.text();
-    
-    // Firebase sometimes returns plain text errors, so we wrap it safely
     let data;
-    try { 
-      data = JSON.parse(text); 
-    } catch { 
-      data = text; 
-    }
+    try { data = JSON.parse(text); } catch { data = text; }
 
     if (!r.ok) {
        return res.status(r.status).json({ ok: false, error: data.error || data || 'Firebase error' });
@@ -41,6 +42,6 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ok: true, data });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: 'Proxy error: ' + err.message });
+    return res.status(500).json({ ok: false, error: err.toString() });
   }
 }
