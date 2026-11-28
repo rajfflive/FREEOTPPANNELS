@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>𝐑𝐀𝐉 𝐗 𝐖𝐄𝐁🥂</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<!-- ===== WELCOME MODAL ===== -->
+<div id="welcomeModal" class="show">
+  <div class="welcome-box">
+    <h2>Welcome to 𝐑𝐀𝐉 𝐗 𝐖𝐄𝐁🥂</h2>
+    <p>To continue using the panel, you must join our official Telegram channel.</p>
+    <button onclick="joinAndContinue()" class="btn-join">📢 Join Official Channel</button>
+    <button id="btnContinue" class="btn-continue" onclick="closeWelcome()">Continue to Panel</button>
+    <div id="joinStatus" class="join-status"></div>
+  </div>
+</div>
+
+<!-- ===== FLOATING BOMB ===== -->
+<div id="bombFloating">
+  💣 <span id="bombFloatSent">0</span> SENT
+  <button onclick="event.stopPropagation(); stopBombing();">STOP</button>
+</div>
+
+<div class="app-container">
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="status-dot" id="connDot" style="width:9px;height:9px;border-radius:50%;background:var(--muted);"></div>
+      <div class="brand"><span>𝐑</span><span>𝐀</span><span>𝐉</span> <span>𝐗</span> <span>𝐖</span><span>𝐄</span><span>𝐁</span><span>🥂</span></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <a href="https://t.me/rajfflive" target="_blank" rel="noopener" class="dev-badge">
+        <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300fff0'/><stop offset='1' stop-color='%2322d3ee'/></linearGradient></defs><rect width='64' height='64' rx='32' fill='url(%23g)'/><circle cx='32' cy='23' r='9' fill='%23051015'/><path d='M15 52c0-9.4 7.6-17 17-17s17 7.6 17 17' fill='%23051015'/></svg>" class="dev-avatar" alt="DEV" />
+        <span class="dev-name">DEV</span>
+      </a>
+      <div id="dbLabel" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;text-align:right;margin-right:4px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Home</div>
+      <div class="menu-icon" onclick="toggleMenu()">⋮</div>
+    </div>
+    <div class="dropdown-menu" id="headerMenu">
+      <div class="menu-item" onclick="toggleMenu(); toggleDesktopMode()"><span id="desktopModeText">Desktop Mode</span></div>
+      <div class="menu-item" onclick="toggleMenu(); logoutDb()">Exit Panel</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="view active" id="view-home">
+      <div class="saved-accounts-container">
+        <div class="saved-accounts-header"><h3>📡 Saved Accounts</h3><span class="badge" id="savedCountBadge">0 accounts</span></div>
+        <div class="saved-list-scroll" id="savedList"></div>
+        <div class="add-new-box" onclick="openAddModal()">➕ New Account</div>
+        <div class="connect-all-box" onclick="connectAllSaved()">🔗 Connect All Saved</div>
+      </div>
+      <div class="saved-accounts-container">
+        <div class="saved-accounts-header">
+          <h3>🧹 Firebase Cleanup</h3>
+          <span class="badge" id="cleanupBadge">idle</span>
+        </div>
+        <div id="cleanupLog" style="display:none;max-height:180px;overflow-y:auto;background:rgba(0,0,0,.4);padding:10px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px;margin-bottom:10px;line-height:1.6;"></div>
+        <button class="global-btn danger" style="width:100%;" onclick="scanDeadFirebases()" id="btnScanDead">🔍 Scan for Dead Firebase</button>
+        <button class="global-btn danger" style="width:100%;margin-top:8px;display:none;" onclick="removeAllDeadFirebases()" id="btnRemoveDead">🗑️ Remove All Dead (<span id="deadCountInline">0</span>)</button>
+        <button class="global-btn" style="width:100%;margin-top:8px;color:var(--muted);" onclick="showRemovedLog()">📜 View Removed History (<span id="removedCountInline">0</span>)</button>
+      </div>
+    </section>
+
+    <section class="view" id="view-bulk">
+      <div class="db-top-bar"><div class="db-info"><h3>Bulk Scanner</h3><p>Scan multiple DBs</p></div><button class="btn" style="width:auto;padding:7px 14px;font-size:11px;" onclick="switchMainTab('dashboard')">← Back</button></div>
+      <div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;">
+        <textarea id="bulkInput" placeholder="Paste Firebase URLs (one per line)" style="height:120px;"></textarea>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button class="btn" onclick="scanBulk()" id="btnBulkScan">🔍 Scan All</button>
+          <button class="btn" style="background:var(--panel2);border:1px solid var(--line);color:#fff;width:auto;padding:0 16px;" onclick="copyBulkResults()">Copy</button>
+        </div>
+        <div class="bulk-results" id="bulkResults"></div>
+        <button id="btnCopyActive" class="btn" style="margin-top:12px;display:none;background:var(--green);color:#000;" onclick="copyActiveBulk()">📋 Copy Active (JSON)</button>
+      </div>
+    </section>
+
+    <section class="view" id="view-decrypt">
+      <div class="db-top-bar"><div class="db-info"><h3>Decrypt Panel</h3><p>Extract DB from links</p></div><button class="btn" style="width:auto;padding:7px 14px;font-size:11px;" onclick="switchMainTab('dashboard')">← Back</button></div>
+      <div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;">
+        <input type="text" id="panelUrl" placeholder="Paste any panel link or raw text..." style="margin-bottom:12px;" />
+        <button class="btn" onclick="processDecrypt()" id="btnDecrypt">🔓 Decrypt & Extract</button>
+        <div id="decryptedResults" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-allmsgs">
+      <div class="db-top-bar">
+        <div class="db-info"><h3>📨 All Messages</h3><p id="allMsgsLiveLabel">Live from all devices</p></div>
+        <button class="btn" style="width:auto;padding:7px 14px;font-size:11px;" onclick="closeAllMessages()">← Back</button>
+      </div>
+      <div class="search-container"><input type="text" id="allMsgsSearch" class="search-input" placeholder="Search text, sender, device, number..." oninput="renderAllMessages()"></div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button class="btn" onclick="refreshAllMessagesNow()" style="flex:1;" id="btnRefreshAllMsgs">🔄 Refresh</button>
+        <button class="btn" style="background:var(--panel2);border:1px solid var(--line);color:#fff;width:auto;padding:0 16px;" onclick="copyAllMessages()">Copy</button>
+      </div>
+      <div id="allMsgsLoadingBar">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          <div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0;"></div>
+          <div style="flex:1;font-size:12px;color:var(--cyan);font-weight:700;" id="allMsgsLoadingText">Loading messages...</div>
+        </div>
+        <div style="height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden;">
+          <div id="allMsgsProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .3s;border-radius:2px;"></div>
+        </div>
+      </div>
+      <div id="allMsgsStats" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:12px;text-align:center;"></div>
+      <div id="allMsgsList"></div>
+    </section>
+
+    <section class="view" id="view-dashboard">
+      <div class="db-top-bar">
+        <div class="db-info"><h3 id="dashUrl">Connected</h3><p id="dashStatus">Loading...</p></div>
+        <div style="display:flex;gap:4px;">
+          <button onclick="fastRefresh()" class="btn" style="width:auto;padding:7px 12px;font-size:11px;background:rgba(255,255,255,.05);color:#fff;border:1px solid var(--line);">🔄</button>
+          <button id="shareBtn" class="btn" style="width:auto;padding:7px 12px;font-size:11px;background:var(--cyan-soft);color:var(--cyan);border:1px solid rgba(0,255,240,.35);" onclick="openShareModal()">Share</button>
+        </div>
+      </div>
+      <div class="global-actions">
+        <button class="global-btn accent" onclick="openAllMessages()">📨 All Messages</button>
+        <button class="global-btn bomber" onclick="openBomber()">💣 Bomber</button>
+        <button class="global-btn" onclick="openBroadcast()">📢 Bulk SMS</button>
+        <button class="global-btn danger" onclick="deleteAllGlobalBank()" id="btnDelAllBank">Delete Bank</button>
+        <button class="global-btn danger" onclick="deleteAllGlobalSms()" id="btnDelAllSms">Delete SMS</button>
+        <button class="global-btn danger" onclick="setAllFakeOffline(true)" id="btnAllOffline">All Offline</button>
+        <button class="global-btn" style="color:var(--warn);border-color:rgba(255,176,32,.4);" onclick="resetDefaultStatus()" id="btnDefaultStatus">Default Status</button>
+      </div>
+      <div class="search-container"><input type="text" id="searchInput" class="search-input" placeholder="🔍 Search Device ID, Number or Bank..." oninput="renderDevices()"></div>
+      <div class="stats-bar">
+        <div class="stat-item"><div class="label">TOTAL</div><div class="val" id="statTotal">0</div></div>
+        <div class="stat-item"><div class="label">ONLINE</div><div class="val green" id="statOnline">0</div></div>
+        <div class="stat-item"><div class="label">OFFLINE</div><div class="val muted" id="statOffline">0</div></div>
+        <div class="stat-item"><div class="label">BANK</div><div class="val red" id="statBank">0</div></div>
+        <div class="stat-item"><div class="label">CARDS</div><div class="val purple" id="statCards">0</div></div>
+        <div class="stat-item"><div class="label">UPI</div><div class="val warn" id="statUpi">0</div></div>
+      </div>
+      <div class="filter-section">
+        <div class="filter-row">
+          <div class="filter-btn active" onclick="setFilter('all', this)">All</div>
+          <div class="filter-btn" onclick="setFilter('online', this)">Online</div>
+          <div class="filter-btn" onclick="setFilter('offline', this)">Offline</div>
+          <div class="filter-btn" onclick="setFilter('fake', this)">Fake</div>
+          <div class="filter-btn" onclick="setFilter('upi', this)">Upi</div>
+          <div class="filter-btn" onclick="setFilter('bank', this)">Bank</div>
+        </div>
+        <div class="filter-row">
+          <div class="filter-btn" onclick="setFilter('card', this)">Card</div>
+          <div class="filter-btn" onclick="setFilter('quota', this)">Limit Hit</div>
+          <div class="filter-btn" onclick="setFilter('starred', this)">Starred</div>
+          <select id="sortSelect" class="sort-select" onchange="setSort(this.value)">
+            <option value="newest">Newest</option><option value="oldest">Oldest</option><option value="name">Name</option><option value="battery">Battery</option><option value="balance">Balance</option>
+          </select>
+          <button class="refresh-btn" onclick="fastRefresh()" title="Refresh Status">
+            <svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="globalLoading" style="display:none;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);padding:8px 16px;border-radius:20px;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:14px;"><div class="spinner" style="width:14px;height:14px;border-width:2px;margin:0;"></div> Loading SMS data...</div>
+      <div id="deviceList"></div>
+    </section>
+  </main>
+
+  <div class="bottom-nav">
+    <button class="nav-item active" id="nav-home" onclick="switchMainTab('home')">Home</button>
+    <button class="nav-item" id="nav-dash" onclick="switchMainTab('dashboard')">Devices</button>
+    <button class="nav-item" id="nav-more" onclick="toggleNavMore(event)">More</button>
+  </div>
+  <div class="nav-more-dropdown" id="navMoreDropdown">
+    <div class="nav-more-item" onclick="switchMainTab('bulk'); closeNavMore();">🔍 Bulk Scan</div>
+    <div class="nav-more-item" onclick="switchMainTab('decrypt'); closeNavMore();">🔓 Decrypt Panel</div>
+  </div>
+</div>
+
+<!-- Device detail view, modals, gallery footer — same as original, just sanitized -->
+<div class="detail-view" id="view-device">
+  <div class="det-header">
+    <div class="det-header-left">
+      <button class="close-btn" onclick="closeView('view-device')">←</button>
+      <div style="min-width:0;"><h2 id="detId">Device Name</h2><p id="detIdSub">UUID</p></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+      <button class="btn" style="width:auto;padding:6px 10px;font-size:10px;background:rgba(255,77,109,.1);color:var(--danger);border:1px solid rgba(255,77,109,.3);" onclick="toggleSmsLock()" id="btnLockSms">🔒 Lock SMS</button>
+      <button class="btn" style="width:auto;padding:6px 10px;font-size:10px;background:var(--cyan-soft);color:var(--cyan);border:1px solid rgba(0,255,240,.35);" onclick="openDeviceShareModal()">Share</button>
+      <button class="btn" style="width:auto;padding:6px 10px;font-size:10px;background:var(--warn);color:#000;" onclick="toggleFakeOffline()" id="btnFakeOffline">Fake Offline</button>
+    </div>
+  </div>
+  <div class="det-tabs">
+    <div class="d-tab active" data-tab="info" onclick="switchDetailTab('info', this)">Info</div>
+    <div class="d-tab quota-tab" data-tab="quota" onclick="switchDetailTab('quota', this)">Limit <span class="tab-count" id="tcQuota">0</span></div>
+    <div class="d-tab bank-tab" data-tab="bank" onclick="switchDetailTab('bank', this)">Bank <span class="tab-count" id="tcBank">0</span></div>
+    <div class="d-tab" data-tab="sms" onclick="switchDetailTab('sms', this)">SMS <span class="tab-count" id="tcSms">0</span></div>
+    <div class="d-tab deleted-tab" data-tab="deleted" onclick="switchDetailTab('deleted', this)">Deleted</div>
+    <div class="d-tab" data-tab="send" onclick="switchDetailTab('send', this)">Send</div>
+    <div class="d-tab" data-tab="autotoken" onclick="switchDetailTab('autotoken', this)">Token</div>
+    <div class="d-tab card-tab" data-tab="card" onclick="switchDetailTab('card', this)">Card <span class="tab-count" id="tcCard">0</span></div>
+    <div class="d-tab" data-tab="forward" onclick="switchDetailTab('forward', this)">Fwd</div>
+    <div class="d-tab gallery-tab" data-tab="gallery" onclick="switchDetailTab('gallery', this)">Gal</div>
+  </div>
+  <div class="det-content-wrapper">
+    <div class="det-content active" id="tab-content-info">
+      <div class="info-row"><span>Device Name</span><span id="detName">—</span></div>
+      <div class="info-row"><span>Device ID</span><span id="detIdSubInfo">—</span></div>
+      <div class="info-row"><span>Phone Number</span><span id="detNum">—</span></div>
+      <div class="info-row"><span>Network</span><span id="detNet">—</span></div>
+      <div class="info-row"><span>Android</span><span id="detAndroid">—</span></div>
+      <div class="info-row"><span>Battery</span><span id="detBattery">—</span></div>
+      <div class="info-row"><span>IP Address</span><span id="detIp">—</span></div>
+      <div class="info-row"><span>Real Status</span><span id="detStatus">—</span></div>
+      <div class="info-row"><span>Last Online</span><span id="detLastSeen" style="font-weight:700;">—</span></div>
+      <div class="info-row"><span>Database Status</span><span id="detDbStatus">—</span></div>
+      <div class="info-row"><span>UPI PIN</span><span id="detUpiPin" style="color:var(--warn);font-weight:800;">—</span></div>
+      <div class="info-row"><span>SMS Limit</span><span id="detLimit" style="font-weight:800;">—</span></div>
+      <div class="info-row"><span>SMS Breakdown</span><span id="detSmsSummary" style="font-size:11px;">—</span></div>
+    </div>
+    <div class="det-content" id="tab-content-quota">
+      <div class="sms-header"><button class="copy-btn" onclick="tailRefreshActive()">🔄 Refresh</button><button class="copy-btn" onclick="copySms('quota')">Copy All</button></div>
+      <div id="detQuotaList"></div>
+    </div>
+    <div class="det-content" id="tab-content-bank">
+      <div class="sms-header"><button class="copy-btn" onclick="tailRefreshActive()">🔄 Refresh</button><div style="display:flex;gap:8px;"><button class="delete-bank-btn" onclick="deleteDeviceBank()" id="btnDelDevBank">Delete Bank</button><button class="copy-btn" onclick="copySms('bank')">Copy All</button></div></div>
+      <div id="detBankList"></div>
+    </div>
+    <div class="det-content" id="tab-content-sms">
+      <div class="sms-header"><button class="copy-btn" onclick="tailRefreshActive()">🔄 Refresh</button><div style="display:flex;gap:8px;"><button class="delete-bank-btn" onclick="deleteDeviceSms()" id="btnDelDevSms">Delete All SMS</button><button class="copy-btn" onclick="copySms('sms')">Copy All</button></div></div>
+      <div id="detSmsList"></div>
+    </div>
+    <div class="det-content" id="tab-content-deleted">
+      <div class="sms-header"><button class="delete-bank-btn" onclick="clearDeletedLog()">🗑️ Clear History</button><button class="copy-btn" onclick="copyDeletedList()">Copy All</button></div>
+      <div id="detDeletedList"></div>
+    </div>
+    <div class="det-content" id="tab-content-send">
+      <div id="sendLockWarning" style="display:none;padding:12px;background:var(--danger-soft);border:1px solid rgba(255,77,109,.3);border-radius:8px;color:var(--danger);font-size:12px;font-weight:700;text-align:center;margin-bottom:16px;">🔒 SMS Sending is LOCKED for this device!</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:16px;">Send direct SMS to this device.</p>
+      <label style="font-size:11px;color:var(--muted);margin-bottom:6px;display:block;font-weight:600;">Select SIM</label>
+      <select id="sendSim"><option value="1">SIM 1</option><option value="2">SIM 2</option><option value="both">Both (SIM 1 + 2)</option></select>
+      <label style="font-size:11px;color:var(--muted);margin-bottom:6px;display:block;font-weight:600;">Target Number</label>
+      <input type="text" id="sendTargetNum" placeholder="Auto-detects +91..." />
+      <label style="font-size:11px;color:var(--muted);margin-bottom:6px;display:block;font-weight:600;">Message</label>
+      <textarea id="singleMsgText" placeholder="Enter message..."></textarea>
+      <button class="btn" onclick="sendSingleSms()" id="btnSendSingle">📤 Send Message</button>
+      <div class="log" id="singleLog"></div>
+    </div>
+    <div class="det-content" id="tab-content-autotoken">
+      <div id="tokenLockWarning" style="display:none;padding:12px;background:var(--danger-soft);border:1px solid rgba(255,77,109,.3);border-radius:8px;color:var(--danger);font-size:12px;font-weight:700;text-align:center;margin-bottom:16px;">🔒 SMS Sending is LOCKED for this device!</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:16px;">Paste intercepted SMS format below.</p>
+      <textarea id="autoTokenMsg" placeholder="📱 Intercepted Outgoing SMS" style="height:120px;font-family:monospace;font-size:12px;"></textarea>
+      <label style="font-size:11px;color:var(--muted);margin-bottom:6px;display:block;font-weight:600;">Select SIM</label>
+      <select id="autoTokenSim"><option value="1">SIM 1</option><option value="2">SIM 2</option><option value="both">Both (SIM 1 + 2)</option></select>
+      <button class="btn" onclick="sendAutoToken()" id="btnSendAutoToken" style="background:var(--purple);color:#fff;">⚡ Send Auto Token</button>
+      <div class="log" id="autoTokenLog"></div>
+    </div>
+    <div class="det-content" id="tab-content-card">
+      <div class="sms-header"><button class="copy-btn" onclick="tailRefreshActive()">🔄 Refresh</button><button class="copy-btn" onclick="copySms('card')">Copy All</button></div>
+      <div id="detCardList"></div>
+    </div>
+    <div class="det-content" id="tab-content-forward">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Forward this device's SMS & Status to a Telegram Group.</p>
+      <input type="text" id="devFwdToken" placeholder="Bot Token" />
+      <input type="text" id="devFwdChatId" placeholder="Chat ID" />
+      <button class="btn" onclick="saveDeviceForwarder()">💾 Save Settings</button>
+      <div class="log" id="fwdLog" style="display:block;"></div>
+    </div>
+    <div class="det-content" id="tab-content-gallery">
+      <div class="sms-header" style="margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="galLimit" style="width:auto;padding:8px 12px;margin-bottom:0;background:#0a1218;font-weight:700;">
+            <option value="10">10 Photos</option><option value="20" selected>20 Photos</option><option value="50">50 Photos</option><option value="100">100 Photos</option><option value="200">200 Photos</option>
+          </select>
+          <button class="btn" style="width:auto;padding:9px 16px;background:var(--cyan);color:#00120f;" onclick="triggerGallerySync()">🔄 Fetch Photos</button>
+          <button class="copy-btn" style="height:38px;" onclick="loadGalleryImages()">🖼️ Refresh Gallery</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-weight:600;width:100%;text-align:center;margin-top:8px;" id="galCount">0 selected</div>
+      </div>
+      <div id="galleryContainer"><div style="text-align:center;padding:40px 20px;color:var(--muted);"><p style="font-weight:700;margin-bottom:6px;font-size:14px;">Device Gallery</p><p style="font-size:11px;line-height:1.6;">Photos captured from target device.<br>Select amount above and hit "Fetch Photos".</p></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="galleryFooter" style="display:none;position:fixed;bottom:0;left:0;width:100%;background:rgba(6,14,20,.97);padding:12px 14px;border-top:1px solid var(--line);z-index:50;gap:10px;align-items:center;justify-content:space-between;">
+  <button class="gal-btn cancel" onclick="cancelGallery()" style="flex:0 0 auto;padding:13px 18px;background:rgba(255,255,255,.1);color:#fff;border:none;border-radius:10px;font-weight:800;">Cancel</button>
+  <button class="gal-btn save" onclick="saveSelectedGallery()" style="flex:1;padding:13px;border:none;border-radius:10px;font-weight:800;background:var(--warn);color:#000;">💾 Save Selected (<span id="galFooterCount">0</span>)</button>
+</div>
+
+<!-- MODALS (same as original, sanitized) -->
+<div class="modal-overlay" id="bomberModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>💣 SMS Bomber</h3><button class="modal-close-btn" onclick="closeModal('bomberModal')">✕</button></div>
+    <div class="bomber-stats" id="bomberStats">
+      <div class="bomber-stat-item"><div class="lbl">Sent</div><div class="v sent" id="bombSentCount">0</div></div>
+      <div class="bomber-stat-item"><div class="lbl">Failed</div><div class="v fail" id="bombFailCount">0</div></div>
+      <div class="bomber-stat-item"><div class="lbl">Rate/s</div><div class="v rate" id="bombRate">0</div></div>
+    </div>
+    <span class="speed-pill">🚀 Ultra Fast Mode (Fixed)</span>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Target Number</label>
+    <input type="text" id="bombTargetNum" placeholder="+919XXXXXXXXX" />
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Message</label>
+    <textarea id="bombMessage" placeholder="Message to bomb target..." style="height:80px;"></textarea>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">SIM Selection</label>
+    <select id="bombSim"><option value="both" selected>Both (SIM 1 + 2)</option><option value="1">SIM 1 Only</option><option value="2">SIM 2 Only</option></select>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Source Devices</label>
+    <select id="bombDevice"><option value="all">All Devices</option><option value="online">Online Only</option></select>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn" id="btnBombStart" onclick="startBombing()" style="background:linear-gradient(135deg,#ff4d6d,#c11339);color:#fff;">💣 Start Bombing</button>
+      <button class="btn" id="btnBombStop" onclick="stopBombing()" style="background:var(--panel2);border:1px solid var(--line);color:#fff;display:none;">⏹️ Stop</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="shareModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>🔗 Share Link</h3><button class="modal-close-btn" onclick="closeModal('shareModal')">✕</button></div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5;">🔐 AES-GCM 256-bit encrypted link. Server-side key.</p>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Link Expiration</label>
+    <select id="shareExpiry"><option value="0">Unlimited (No Expiry)</option><option value="1">1 Hour</option><option value="6">6 Hours</option><option value="24">1 Day</option><option value="168">7 Days</option></select>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Generated Link</label>
+    <input type="text" id="generatedLink" readonly placeholder="Click Generate..." />
+    <div style="display:flex;gap:8px;"><button class="btn" style="background:var(--panel2);border:1px solid var(--line);color:#fff;" onclick="closeModal('shareModal')">Close</button><button class="btn" onclick="generateShareLink()" id="btnGenLink">Generate</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>Connect Firebase</h3><button class="modal-close-btn" onclick="closeModal('addModal')">✕</button></div>
+    <input type="text" id="newUrl" placeholder="Database URL" />
+    <div id="newUrlHint" style="font-size:11px;color:var(--warn);margin:-8px 0 8px;display:none;padding:6px 10px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.3);border-radius:6px;"></div>
+    <input type="text" id="newKey" placeholder="Auth Key (Secret)" />
+    <div style="display:flex;gap:8px;margin-top:16px;"><button class="btn" style="background:var(--panel2);border:1px solid var(--line);color:#fff;" onclick="closeModal('addModal')">Cancel</button><button class="btn" onclick="saveNewAccount()">Connect</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="broadcastModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>📢 Bulk SMS</h3><button class="modal-close-btn" onclick="closeModal('broadcastModal')">✕</button></div>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Target Devices</label>
+    <select id="bulkTarget"><option value="all">All Devices</option><option value="online">Online Only</option></select>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Select SIM</label>
+    <select id="bulkSim"><option value="1">SIM 1</option><option value="2">SIM 2</option><option value="both">Both (SIM 1 + 2)</option></select>
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Target Number (Optional)</label>
+    <input type="text" id="bulkTargetNum" placeholder="Leave empty for device's own number" />
+    <label style="font-size:11px;color:var(--muted);margin-bottom:5px;display:block;font-weight:600;">Message</label>
+    <textarea id="broadcastMsg" placeholder="Type message here..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:12px;"><button class="btn" style="background:var(--panel2);border:1px solid var(--line);color:#fff;" onclick="closeModal('broadcastModal')">Cancel</button><button class="btn" onclick="sendBroadcast()" id="btnSendBroadcast">⚡ Blast All</button></div>
+    <div class="log" id="broadcastLog"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="removedLogModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3>📜 Removed Firebase History</h3><button class="modal-close-btn" onclick="closeModal('removedLogModal')">✕</button></div>
+    <div id="removedLogList" style="max-height:60vh;overflow-y:auto;"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn" style="background:var(--panel2);border:1px solid var(--line);color:#fff;" onclick="closeModal('removedLogModal')">Close</button>
+      <button class="btn" style="background:var(--danger);color:#fff;" onclick="clearRemovedLog()">🗑️ Clear History</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
