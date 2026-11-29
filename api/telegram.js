@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
 
-  // ENV VARS Vercel Settings me daalna zaroori hai
+  // Vercel Environment Variables me daalna
   const BOT_TOKEN = process.env.BOT_TOKEN || "8871549223:AAERkLldWh7-rv3a7j-tlQ4wwtV9orOeWIo";
   const CHANNEL_ID = process.env.CHANNEL_ID || "-1004473596634";
   const OWNER_ID = process.env.OWNER_ID || "8964939517";
