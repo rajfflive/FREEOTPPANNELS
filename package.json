@@ -1,0 +1,8 @@
+{
+  "name": "free-otp-pannels",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Telegram membership-gated landing page for FREE OTP PANNELS",
+  "engines": { "node": ">=20" },
+  "scripts": { "dev": "vercel dev" }
+}
