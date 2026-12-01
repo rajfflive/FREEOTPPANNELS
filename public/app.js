@@ -1,38 +1,67 @@
-export default async function handler(req, res) {
-  // CORS allow
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  
-  if (req.method === 'OPTIONS') return res.status(200).end();
+(() => {
+  const joinBtn = document.getElementById("joinBtn");
+  const loginHost = document.getElementById("telegram-login");
+  const statusBox = document.getElementById("status");
+  const hero = document.querySelector(".hero");
+  const unlocked = document.getElementById("unlocked");
 
-  try {
-    const { url, path, auth } = req.query;
-
-    if (!url) return res.status(400).json({ ok: false, error: 'URL required' });
-
-    const base = url.replace(/\/+$/, '');
-    const p = path ? '/' + path : '';
-    const qs = new URLSearchParams();
-    if (auth) qs.set('auth', auth);
-    
-    // Firebase API endpoint
-    const target = base + p + '.json' + (qs.toString() ? '?' + qs.toString() : '');
-
-    const r = await fetch(target, {
-      method: 'GET',
-      headers: { 'Accept': 'application/json' }
-    });
-
-    const text = await r.text();
-    let data;
-    try { data = JSON.parse(text); } catch { data = text; }
-
-    if (!r.ok) {
-       return res.status(r.status).json({ ok: false, error: 'Firebase error', details: data });
-    }
-
-    return res.status(200).json({ ok: true, data });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+  function setStatus(message, kind = "") {
+    statusBox.textContent = message;
+    statusBox.className = `status ${kind}`;
   }
-}
+
+  async function postJSON(url, body) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || "Request failed.");
+    return data;
+  }
+
+  window.onTelegramAuth = async (user) => {
+    setStatus("Checking your Telegram identity and channel membership…");
+    try {
+      const result = await postJSON("/api/verify", { auth: user });
+      setStatus(result.message, "success");
+      hero.classList.add("hidden");
+      unlocked.classList.remove("hidden");
+      fetch("/api/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ event: "access_viewed" })
+      }).catch(() => {});
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  };
+
+  async function init() {
+    try {
+      const response = await fetch("/api/config", { cache: "no-store" });
+      const config = await response.json();
+      if (config.inviteUrl) joinBtn.href = config.inviteUrl;
+      if (!config.botUsername) {
+        loginHost.innerHTML = '<span class="login-placeholder">Admin setup required: set TELEGRAM_BOT_USERNAME in Vercel.</span>';
+        return;
+      }
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://telegram.org/js/telegram-widget.js?22";
+      script.setAttribute("data-telegram-login", config.botUsername);
+      script.setAttribute("data-size", "large");
+      script.setAttribute("data-userpic", "false");
+      script.setAttribute("data-request-access", "write");
+      script.setAttribute("data-onauth", "onTelegramAuth(user)");
+      loginHost.replaceChildren(script);
+    } catch {
+      loginHost.innerHTML = '<span class="login-placeholder">Could not load Telegram verification. Refresh and try again.</span>';
+    }
+  }
+
+  init();
+})();
